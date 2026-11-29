@@ -1,104 +1,74 @@
 from pathlib import Path
 import matplotlib
-matplotlib.use("Agg")
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA_DIR = ROOT / "data"
-PLOT_DIR = ROOT / "plots"
+DATA_DIR, PLOT_DIR = ROOT / 'data', ROOT / 'plots'
 PLOT_DIR.mkdir(exist_ok=True)
+real_csv = DATA_DIR / 'real_crater_morphometry_localpsr_test.csv'
+tag = 'real_rim_K_localpsrs_c5_fixedR_004'
+cal = pd.read_csv(DATA_DIR / 'rim_calibration_complexity5_fixedR_004.csv').iloc[0]
+a, b, a_err, b_err, x_min, x_max = cal[['a', 'b', 'a_err', 'b_err', 'x_min', 'x_max']]
+alpha, c = cal[['alpha_individual', 'c_individual']]
 
-real_csv = DATA_DIR / "real_crater_morphometry_localpsr_test.csv"
-calibration_csv = DATA_DIR / "rim_calibration_complexity5_003.csv"
-output_png = PLOT_DIR / "real_rim_K_localpsrs_c5_test.png"
-output_csv = DATA_DIR / "real_rim_K_localpsrs_c5_test.csv"
-
-def func(x, a, b):
-    return a / (x + b)
-
-def sigma_model(y, alpha, c):
-    return np.exp(c / 2) * y ** (alpha / 2)
-
-def invert_func(y, a, b, x_max):
-    with np.errstate(divide="ignore", invalid="ignore"):
-        x = a / y - b
-    return np.where(np.isfinite(y) & (y > 0) & (x >= 0) & (x <= x_max), x, np.nan)
-
-def invert_curve(y, curve, x_grid):
-    if not np.isfinite(y) or y < curve.min() or y > curve.max():
-        return np.nan
-    return np.interp(y, curve[::-1], x_grid[::-1])
-
-calibration = pd.read_csv(calibration_csv).iloc[0]
-a, b = float(calibration["a"]), float(calibration["b"])
-a_err, b_err = float(calibration["a_err"]), float(calibration["b_err"])
-alpha, c = float(calibration["alpha"]), float(calibration["c"])
-x_max = float(calibration["x_max"])
-
-x_fit = np.linspace(0, x_max, 2000)
-y_fit = func(x_fit, a, b)
-sigma_fit = sigma_model(y_fit, alpha, c)
-
-y68_low = np.maximum(y_fit - sigma_fit, 0)
-y68_high = y_fit + sigma_fit
-y95_low = np.maximum(y_fit - 1.96 * sigma_fit, 0)
-y95_high = y_fit + 1.96 * sigma_fit
+x_fit = np.linspace(x_min, x_max, 10001)
+y_fit = a / (x_fit + b)
+sigma = np.exp(c/2) * y_fit**(alpha/2)
 
 real = pd.read_csv(real_csv)
-y_real = real["rim_height_over_R"].to_numpy(dtype=float)
-radius = real["fitted_radius_m"].to_numpy(dtype=float)
-with np.errstate(divide="ignore", invalid="ignore"):
-    y_real_err = real["rim_height_std"].to_numpy(dtype=float) / radius
+radius = real['fitted_radius_m'].to_numpy(float)
+valid = np.isfinite(radius) & (radius > 0)
+with np.errstate(divide='ignore', invalid='ignore'):
+    y_real = np.where(valid, real['rim_height'].to_numpy(float)/radius, np.nan) if 'rim_height' in real else np.where(valid, real['rim_height_over_R'].to_numpy(float), np.nan)
+    yerr = np.where(valid, real['rim_height_std'].to_numpy(float)/radius, np.nan)
+    x_best = a/y_real-b
+inside = np.isfinite(x_best) & (y_real > 0) & (x_best >= x_min) & (x_best <= x_max)
+x_best = np.where(inside, x_best, np.nan)
 
-K_best = invert_func(y_real, a, b, x_max)
-K68_a = np.array([invert_curve(y, y68_low, x_fit) for y in y_real])
-K68_b = np.array([invert_curve(y, y68_high, x_fit) for y in y_real])
-K95_a = np.array([invert_curve(y, y95_low, x_fit) for y in y_real])
-K95_b = np.array([invert_curve(y, y95_high, x_fit) for y in y_real])
+
+def interval(y, k):
+    if not np.isfinite(y) or y <= 0:
+        return np.nan, np.nan, False
+    margin = k*sigma - np.abs(y-y_fit)
+    idx = np.flatnonzero(margin >= 0)
+    if not len(idx):
+        return np.nan, np.nan, False
+    if np.any(np.diff(idx) > 1):
+        raise ValueError('Disconnected residual-band inversion; inspect calibration.')
+    i, j = idx[0], idx[-1]
+    lo = x_fit[0] if i == 0 else np.interp(0, margin[i-1:i+1], x_fit[i-1:i+1])
+    hi = x_fit[-1] if j == len(x_fit)-1 else np.interp(0, margin[j:j+2][::-1], x_fit[j:j+2][::-1])
+    return lo, hi, i == 0 or j == len(x_fit)-1
+
 
 results = real.copy()
-results["K_over_R2_best"] = K_best
-results["K_over_R2_68_low"] = np.minimum(K68_a, K68_b)
-results["K_over_R2_68_high"] = np.maximum(K68_a, K68_b)
-results["K_over_R2_95_low"] = np.minimum(K95_a, K95_b)
-results["K_over_R2_95_high"] = np.maximum(K95_a, K95_b)
-results["within_calibration_range"] = np.isfinite(K_best)
-results.to_csv(output_csv, index=False)
-
-plt.figure(figsize=(8, 6))
-plt.fill_between(x_fit, y95_low, y95_high, color="lightblue", alpha=0.4, label=r"$1.96\sigma$ scatter band")
-plt.fill_between(x_fit, y68_low, y68_high, color="lightpink", alpha=0.5, label=r"$1\sigma$ scatter band")
-plt.plot(x_fit, y_fit, color="black", linewidth=2, label="Complexity-5 fit")
-plt.errorbar(K_best, y_real, yerr=y_real_err, fmt="o", color="red", markersize=5,
-             capsize=2, label="South Pole crater data")
-equation = (
-    r"$\frac{h_{\mathrm{rim}}}{R_{\mathrm{meas}}}=\frac{a}{K/R^2+b}$" "\n"
-    rf"$a={a:.6f}\pm{a_err:.6f}$" "\n"
-    rf"$b={b:.6f}\pm{b_err:.6f}$"
-)
-plt.gca().text(0.98, 0.98, equation, transform=plt.gca().transAxes,
-               ha="right", va="top", fontsize=11,
-               bbox=dict(facecolor="white", alpha=0.85, edgecolor="none"))
-plt.xlabel(r"Degradation state $K/R^2$")
-plt.ylabel(r"Rim height $h_{\mathrm{rim}}/R_{\mathrm{meas}}$")
-plt.title("Real crater rim-height degradation — complexity 5")
-plt.legend(fontsize=8, loc="best")
-plt.grid(alpha=0.3)
-plt.tight_layout()
-plt.savefig(output_png, dpi=300)
-plt.close()
-
-print("\nReal crater K/R^2:")
-for _, row in results.iterrows():
-    print(
-        f"{row['PSR_NAME']}: {row['K_over_R2_best']:.6f} "
-        f"(68% {row['K_over_R2_68_low']:.6f}–{row['K_over_R2_68_high']:.6f}; "
-        f"95% {row['K_over_R2_95_low']:.6f}–{row['K_over_R2_95_high']:.6f})"
-    )
-
-n_out = (~results["within_calibration_range"]).sum()
-print(f"\nCrater measurements outside the calibrated mean curve: {n_out} of {len(results)}")
-print(f"Saved plot to: {output_png}")
-print(f"Saved results to: {output_csv}")
+results['reference_radius_m'] = radius
+results['rim_height_over_R0_proxy'] = y_real
+results['K_over_R2_best'] = x_best
+results['within_calibration_range'] = inside
+results['K_m2_best'] = x_best*radius**2
+fig, ax = plt.subplots(figsize=(9, 6))
+for k, label, color in [(1.96, '95', 'lightblue'), (1, '68', 'lightpink')]:
+    bounds = np.array([interval(y, k) for y in y_real])
+    for j, side in enumerate(['low', 'high']):
+        results[f'K_over_R2_{label}_{side}'] = bounds[:, j]
+        results[f'K_m2_{label}_{side}'] = bounds[:, j]*radius**2
+    results[f'band_{label}_boundary_limited'] = bounds[:, 2].astype(bool)
+    ax.fill_between(x_fit, np.maximum(y_fit-k*sigma, 0), y_fit+k*sigma,
+                    color=color, alpha=0.5, label=f'{k:g}σ individual residual band')
+ax.plot(x_fit, y_fit, 'k-', lw=2, label='Complexity 5 fit')
+ax.errorbar(x_best, y_real, yerr=np.where(yerr >= 0, yerr, np.nan), fmt='o', color='red', capsize=2, label='South Pole craters')
+ax.text(0.98, 0.98, r'$y=a/(x+b)$'+'\n'+f'a={a:.7f} ± {a_err:.7f}\nb={b:.7f} ± {b_err:.7f}',
+        transform=ax.transAxes, ha='right', va='top', bbox=dict(facecolor='white', alpha=0.85, edgecolor='none'))
+ax.set(xlabel=r'$K/R_0^2$', ylabel=r'$h_{\mathrm{rim}}/R_0$ (measured radius proxy)', title='Real crater rim-height degradation')
+ax.legend(fontsize=8); ax.grid(alpha=0.25); fig.tight_layout()
+fig.savefig(PLOT_DIR / f'{tag}.png', dpi=300)
+plt.close(fig)
+results.to_csv(DATA_DIR / f'{tag}.csv', index=False)
+print(results[['PSR_NAME', 'K_over_R2_best', 'K_over_R2_68_low', 'K_over_R2_68_high', 'K_over_R2_95_low', 'K_over_R2_95_high']].to_string(index=False))
+print(f'Outside calibrated mean curve: {(~inside).sum()} of {len(real)}')
+print('68/95 columns are nominal residual-band bounds, not validated confidence intervals.')
+print('Measured radius is used as a proxy for the original radius; morphometry error bars are not propagated.')

@@ -13,58 +13,50 @@ PLOT_DIR = ROOT / "plots"
 PLOT_DIR.mkdir(exist_ok=True)
 
 heights = [35, 40, 50, 60]
-bin_width = 0.001
+R0 = 500.0
 min_fit_x = 0.0
 selected_complexities = [3, 5, 8, 9]
 
+# Enable only after verifying that K_over_R2 was calculated using R0.
+stored_x_is_fixed_R = False
+
 datasets = []
-
 for h in heights:
-    df = pd.read_csv(DATA_DIR / f"morphometry_vs_K_rim_{h}m_renormalized_002.csv")
-    df = df[["K_over_R2", "rim_height_over_R"]].dropna()
-    df = df[np.isfinite(df["K_over_R2"]) & np.isfinite(df["rim_height_over_R"])]
-    df["initial_rim_height"] = h
-    datasets.append(df)
+    df = pd.read_csv(DATA_DIR / f"morphometry_vs_K_rim_{h}m_004.csv")
+    if "K" in df:
+        x = df["K"].to_numpy(dtype=float) / R0**2
+    elif stored_x_is_fixed_R:
+        x = df["K_over_R2"].to_numpy(dtype=float)
+    else:
+        raise ValueError("No K column found. Verify the stored K_over_R2 uses R0 before enabling stored_x_is_fixed_R.")
+    y = df["rim_height"].to_numpy(dtype=float) / R0
+    if not np.isfinite(x).all() or not np.isfinite(y).all() or (x < 0).any():
+        raise ValueError(f"Invalid morphometry in the {h} m simulation.")
+    datasets.append(pd.Series(y, index=x, name=h).sort_index())
+    if not datasets[-1].index.is_unique:
+        raise ValueError(f"Duplicate degradation states in the {h} m simulation.")
 
-combined = pd.concat(datasets, ignore_index=True)
+shared = pd.concat(datasets, axis=1, join="inner").sort_index()
+shared.index.name = "K_over_R2"
+shared = shared.loc[(shared.index >= min_fit_x) & (shared > 0).all(axis=1)]
+if len(shared) < 4:
+    raise ValueError("Not enough shared states with positive rim heights to fit PySR.")
 
-combined["bin"] = np.where(
-    combined["K_over_R2"] == 0,
-    -1,
-    np.floor(combined["K_over_R2"] / bin_width).astype(int)
+x = shared.index.to_numpy(dtype=float)
+y = shared.mean(axis=1).to_numpy()
+df_mean = pd.DataFrame({
+    "K_over_R2": x,
+    "rim_height_mean": y,
+    "rim_height_std": shared.std(axis=1, ddof=1).to_numpy(),
+    "n": len(heights),
+})
+df_mean.to_csv(DATA_DIR / "pysr_rim_mean_fixedR_004.csv", index=False)
+shared.rename_axis(columns="initial_rim_height").stack().rename("rim_height_over_R0").reset_index().to_csv(
+    DATA_DIR / "pysr_rim_individual_fixedR_004.csv", index=False
 )
 
-per_simulation = combined.groupby(
-    ["bin", "initial_rim_height"], as_index=False
-).agg(
-    K_over_R2=("K_over_R2", "mean"),
-    rim_height_over_R=("rim_height_over_R", "mean")
-)
-
-df_mean = per_simulation.groupby("bin", as_index=False).agg(
-    K_over_R2=("K_over_R2", "mean"),
-    rim_height_mean=("rim_height_over_R", "mean"),
-    rim_height_std=("rim_height_over_R", "std"),
-    n=("rim_height_over_R", "count")
-)
-
-df_mean = df_mean[df_mean["n"] == len(heights)].copy()
-df_mean = df_mean.sort_values("K_over_R2")
-
-if len(df_mean) < 2:
-    raise ValueError("Not enough shared degradation bins to fit PySR.")
-
-df_mean.to_csv(DATA_DIR / "pysr_rim_mean_002.csv", index=False)
-
-x = df_mean["K_over_R2"].to_numpy()
-y = df_mean["rim_height_mean"].to_numpy()
-
-fit_mask = x >= min_fit_x
-if fit_mask.sum() < 2:
-    raise ValueError("Not enough points in the selected fitting range.")
-
-X_fit = x[fit_mask].reshape(-1, 1)
-y_fit = y[fit_mask]
+X_fit = x.reshape(-1, 1)
+y_fit = y
 
 model = PySRRegressor(
     niterations=100,
@@ -78,6 +70,7 @@ model = PySRRegressor(
 model.fit(X_fit, y_fit, variable_names=["x"])
 
 eq = model.equations_
+eq.to_csv(DATA_DIR / "pysr_rim_equations_fixedR_004.csv", index=False)
 
 selected = [
     eq.index[eq["complexity"] == c][0]
@@ -148,17 +141,19 @@ for i, idx in enumerate(selected):
             0.02, y_pos - 0.12,
             rf"${values}$",
             fontsize=10, transform=ax_eq.transAxes, va="top")
-ax.set_xlabel(r"$K/R^2$")
-ax.set_ylabel(r"$h_{\mathrm{rim}}/R$")
+ax.set_xlabel(r"$K/R_0^2$ ($R_0=500$ m)")
+ax.set_ylabel(r"$h_{\mathrm{rim}}/R_0$")
 ax.set_title("PySR Rim Height Calibration — Mean Simulations")
 ax.legend()
 ax.grid(alpha=0.25)
 fig.tight_layout()
 fig.savefig(
-    PLOT_DIR / "pysr_rim_calibration_mean.png",
+    PLOT_DIR / "pysr_rim_calibration_mean_fixedR_004.png",
     dpi=300, bbox_inches="tight")
 plt.close(fig)
+print(f"Input states per simulation: {[len(d) for d in datasets]}")
+print(f"Simulations per state: {len(heights)}")
 print(f"Number of averaged degradation states: {len(df_mean)}")
 print(f"Number of points used for fitting: {len(y_fit)}")
-print(f"Fitting range: {x[fit_mask].min():.6f} to {x[fit_mask].max():.6f}")
+print(f"Fitting range: {x.min():.6f} to {x.max():.6f}")
 print(eq[["complexity", "loss", "score", "equation"]])
