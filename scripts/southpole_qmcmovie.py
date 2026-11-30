@@ -5,10 +5,12 @@ import imageio.v2 as imageio
 ROOT = Path(__file__).resolve().parents[1]
 rng_seed = int(sys.argv[1])
 
-image_dir = ROOT / "simulation_directories" / f"southpole_{rng_seed:03d}" / "surface_images"
+image_dir = ROOT / "simulation_directories" / f"realmoon_r90_pix650_{rng_seed:03d}" / "surface_images"
+
+#/scratch/negishi/dvalade/lunar_southpole_lifetimes/simulation_directories/realmoon_r90_pix650_001
 output_dir = ROOT / "plots" / "southpole_movies"
 output_dir.mkdir(parents=True, exist_ok=True)
-output_file = output_dir / f"lunar_sp_seed_{rng_seed:03d}.mp4"
+output_file = output_dir / f"realmoon_{rng_seed:03d}.mp4"
 
 images = sorted(image_dir.glob("local_surface_hillshade*.png"))
 if not images:
