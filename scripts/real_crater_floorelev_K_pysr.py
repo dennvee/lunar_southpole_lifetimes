@@ -63,15 +63,32 @@ for k, label, color in [(1.96, '95', 'lightblue'), (1, '68', 'lightpink')]:
     ax.fill_between(x_fit, np.maximum(y_fit-k*sigma, 0), y_fit+k*sigma,
                     color=color, alpha=0.5, label=f'{k:g}σ individual residual band')
 ax.plot(x_fit, y_fit, 'k-', lw=2, label='Complexity 8 fit')
-ax.errorbar(x_best, y_real, yerr=np.where(yerr >= 0, yerr, np.nan), fmt='o', color='red', capsize=2, label='South Pole craters')
+
+exclude = [
+    'HNP_859820_1056427',
+    'HNP_850660_3318176',
+    'HNP_848386_1483531',
+    'HNP_855622_2114568'
+]
+
+mask = inside & ~real['PSR_NAME'].isin(exclude).to_numpy()
+
+ax.errorbar(
+    x_best[mask], y_real[mask],
+    yerr=np.where(yerr[mask] >= 0, yerr[mask], np.nan),
+    fmt='o', color='red', capsize=2,
+    label='South Pole craters'
+)
+
+#ax.errorbar(x_best, y_real, yerr=np.where(yerr >= 0, yerr, np.nan), fmt='o', color='red', capsize=2, label='South Pole craters')
 equation = r'$y=Ae^{-ax}+b$'
 params = '\n'.join(f'{name}={cal[name]:.7f} ± {cal[name+"_err"]:.7f}'
                    for name in ('A', 'a', 'b'))
 ax.text(0.98, 0.98, equation+'\n'+params, transform=ax.transAxes, ha='right', va='top',
         bbox=dict(facecolor='white', alpha=0.85, edgecolor='none'))
-ax.set(xlabel=r'$K/R_0^2$', ylabel=r'$-h_{\mathrm{floor}}/R_0$ (measured radius proxy)', title='Real crater floor-depth degradation')
+ax.set(xlabel=r'$K/R^2$', ylabel=r'$-h_{\mathrm{floor}}/R_0$ (measured radius proxy)', title='Real crater floor-depth degradation')
 ax.legend(fontsize=8); ax.grid(alpha=0.25); fig.tight_layout()
-fig.savefig(PLOT_DIR / f'{tag}.png', dpi=300)
+fig.savefig(PLOT_DIR / f'{tag}_TEST.png', dpi=300)
 plt.close(fig)
 results.to_csv(DATA_DIR / f'{tag}.csv', index=False)
 print('Complexity 8')

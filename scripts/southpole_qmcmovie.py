@@ -5,8 +5,8 @@ import imageio.v2 as imageio
 ROOT = Path(__file__).resolve().parents[1]
 rng_seed = int(sys.argv[1])
 
-image_dir = ROOT / "simulation_directories" / f"realmoon_r90_pix650_{rng_seed:03d}" / "surface_images"
-
+image_dir = ROOT / "simulation_directories" / f"realmoon_r90_pix600_{rng_seed:03d}" / "surface_images"
+#lunar_southpole_lifetimes/simulation_directories/realmoon_r90_pix600_010
 #/scratch/negishi/dvalade/lunar_southpole_lifetimes/simulation_directories/realmoon_r90_pix650_001
 output_dir = ROOT / "plots" / "southpole_movies"
 output_dir.mkdir(parents=True, exist_ok=True)
