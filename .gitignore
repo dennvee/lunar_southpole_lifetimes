@@ -3,6 +3,6 @@
 !README.md
 !requirements.txt
 !scripts/
-!scripts/**
+!scripts/**.py
 !southpole_inputcsv
-!southpole_inputcsv/**
+!southpole_inputcsv/**.csv
