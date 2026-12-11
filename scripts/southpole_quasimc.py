@@ -30,12 +30,18 @@ sim = cm.Simulation(
     resolution=resolution,
     do_counting=False,
     simdir=simdir,
-    save_observed=False, #for now, we don't need to save the observed craters
-    save_emplaced= False,
+    save_observed=False,
+    save_emplaced=False,
     save_actions="default",
     reset=True,
     ask_overwrite=False,
     quasimc_file=input_csv)
 
 sim.largest_crater = largest_crater_m
+sim.add_protected_zone(
+    location=local_location,
+    radius=local_radius_m,
+    max_diameter=10000,
+    standoff_radii=1.0,
+    name="southpole")
 sim.run(age=run_age_My, time_interval=time_interval_My)

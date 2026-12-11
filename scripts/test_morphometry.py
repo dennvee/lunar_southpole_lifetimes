@@ -1,17 +1,19 @@
+from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 import cratermaker as cm
-from morphometry import get_morphometry_from_binned_profile as mbp
-from morphometry import save_morphometric_parameters
 
 diameter = 1000
 radius = diameter / 2
 location = (0.0, 0.0)
 rim_height = 40
 K_increment = 250
+
 output_csv = f"morphometry_vs_K_rim_{rim_height}m.csv"
+profile_dir = Path(f"profiles_rim_{rim_height}m")
+profile_dir.mkdir(exist_ok=True)
 
 sim = cm.Simulation(
     simdir=f"sim_rim_{rim_height}m",
@@ -34,8 +36,11 @@ sim.emplace(crater)
 
 fit_vars = [
     "radius", "rim_height", "rim_width",
-    "floor_radius", "wall_curvature",
-    "floor_blend", "frac_ejrim", "ejprofile"]
+    "floor_elevation", "floor_radius",
+    "wall_curvature", "floor_blend",
+    "frac_ejrim", "ejprofile"]
+
+results = []
 
 for K in range(0, 75000, K_increment):
     print(f"K = {K} m^2", flush=True)
@@ -43,26 +48,40 @@ for K in range(0, 75000, K_increment):
     if K > 0:
         sim.surface.apply_diffusion(K_increment)
 
-    fit, uncertainty = mbp(
-        sim=sim,
-        crater=crater,
+    measurement = crater.measure_morphometry(
+        surface=sim.surface,
+        fast=False,
         fit_vars=fit_vars,
-        nrbins=100,
-        fit_range=(None, 1.5),
-        plot_extension="png",
-        fit_rim=True)
+        n_radial_bins=100,
+        fit_range=(0.0, 1.5),
+        plane_annulus=(2.4, 3.0),
+        fit_rim=True,
+        use_tags=False,
+        update_crater=False)
 
-    save_morphometric_parameters(
-        filename=output_csv,
-        crater=crater,
-        popt_map=fit,
-        psig_map=uncertainty,
-        isnew=K == 0,
-        additional_data={
-            "K": K,
-            "K_over_R2": K / radius**2,
-            "rim_height_over_R": fit["rim_height"] / radius,
-            "floor_elevation_over_R": fit["floor_elevation"] / radius})
+    row = measurement.as_dict()
+
+    row.update({
+        "K": K,
+        "K_over_R2": K / radius**2,
+        "rim_height_over_R": measurement.rim_height / radius,
+        "floor_elevation_over_R": measurement.floor_elevation / radius,
+        "floor_radius_over_R": measurement.floor_radius / radius})
+
+    results.append(row)
+    pd.DataFrame(results).to_csv(output_csv, index=False)
+
+    measurement.plot(
+        plotfile=profile_dir / f"K_{K:06d}.png",
+        initial_crater=crater)
+
+    plt.close("all")
+
+    print(
+        f"Rim height = {measurement.rim_height:.3f} m | "
+        f"Floor elevation = {measurement.floor_elevation:.3f} m | "
+        f"Converged = {measurement.converged}",
+        flush=True)
 
 df = pd.read_csv(output_csv)
 
