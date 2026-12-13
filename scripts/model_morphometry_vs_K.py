@@ -9,11 +9,11 @@ import cratermaker as cm
 ROOT = Path(__file__).resolve().parents[1]
 
 rim_height_initial = float(sys.argv[1])
-seed = 42
-name = f"a_rim_{rim_height_initial:g}m_seed_{seed}"
+seed = 24
+name = f"rim_{rim_height_initial:g}m_seed_{seed}"
 
-output_csv = ROOT / "data" / f"a_morphometry_vs_K_{name}.csv"
-profile_dir = ROOT / "plots" / f"a_profiles_{name}"
+output_csv = ROOT / "data" / f"morphometry_vs_K_{name}.csv"
+profile_dir = ROOT / "plots" / f"profiles_{name}"
 
 output_csv.parent.mkdir(parents=True, exist_ok=True)
 profile_dir.mkdir(parents=True, exist_ok=True)

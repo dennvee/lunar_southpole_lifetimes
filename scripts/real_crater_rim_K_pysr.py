@@ -8,9 +8,9 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR, PLOT_DIR = ROOT / 'data', ROOT / 'plots'
 PLOT_DIR.mkdir(exist_ok=True)
-real_csv = DATA_DIR / 'real_crater_morphometry_localpsr_test.csv'
-tag = 'real_rim_K_localpsrs_c5_fixedR_004'
-cal = pd.read_csv(DATA_DIR / 'rim_calibration_complexity5_fixedR_004.csv').iloc[0]
+real_csv = DATA_DIR / 'real_crater_morphometry_localpsr.csv'
+tag = 'real_rim_K_localpsrs'
+cal = pd.read_csv(DATA_DIR / 'rim_calibration.csv').iloc[0]
 a, b, a_err, b_err, x_min, x_max = cal[['a', 'b', 'a_err', 'b_err', 'x_min', 'x_max']]
 alpha, c = cal[['alpha_individual', 'c_individual']]
 
@@ -20,9 +20,9 @@ sigma = np.exp(c/2) * y_fit**(alpha/2)
 
 real = pd.read_csv(real_csv)
 radius = real['fitted_radius_m'].to_numpy(float)
-valid = np.isfinite(radius) & (radius > 0)
+valid = np.isfinite(radius) & (radius > 0) & real['converged'].eq(True).to_numpy()
 with np.errstate(divide='ignore', invalid='ignore'):
-    y_real = np.where(valid, real['rim_height'].to_numpy(float)/radius, np.nan) if 'rim_height' in real else np.where(valid, real['rim_height_over_R'].to_numpy(float), np.nan)
+    y_real = np.where(valid, real['rim_height_m'].to_numpy(float)/radius, np.nan)
     yerr = np.where(valid, real['rim_height_std'].to_numpy(float)/radius, np.nan)
     x_best = a/y_real-b
 inside = np.isfinite(x_best) & (y_real > 0) & (x_best >= x_min) & (x_best <= x_max)

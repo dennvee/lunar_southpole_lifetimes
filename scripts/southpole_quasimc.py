@@ -12,8 +12,7 @@ args = parser.parse_args()
 rng_seed = args.rng_seed
 resolution = args.resolution
 input_csv = ROOT / "southpole_inputcsv" / args.csv
-simdir = ROOT / "simulation_directories" / f"alpha_southpole_{rng_seed:03d}"
-
+simdir = ROOT / "simulation_directories" / f"alpha_southpole_{resolution}m_{rng_seed:03d}"
 local_location = (0.0, -89.99)
 local_radius_m = 150000
 run_age_My = 4310
