@@ -12,14 +12,16 @@ DATA_DIR = ROOT / "data"
 PLOT_DIR = ROOT / "plots"
 PLOT_DIR.mkdir(exist_ok=True)
 
-heights = [35, 40, 50, 60]
+heights = [26, 30, 34, 38, 41, 45, 48, 52]
 min_fit_x = 0.0
-selected_complexities = [3, 5, 8, 9]
-
+max_fit_x = 0.15
+selected_complexities = [5, 6, 7, 9]
 datasets = []
 for h in heights:
     df = pd.read_csv(
-        DATA_DIR / f"a_morphometry_vs_K_a_rim_{h}m_seed_42.csv")
+        DATA_DIR / f"morphometry_vs_K_rim_{h}m_seed_24.csv")
+
+    print(f"{h} m: {len(df)} total, {df['converged'].eq(True).sum()} converged")
 
     x = df["K_over_R2"].to_numpy(dtype=float)
     y = df["rim_height_over_R"].to_numpy(dtype=float)
@@ -33,9 +35,15 @@ for h in heights:
     datasets.append(pd.Series(y, index=x, name=h).sort_index())
 
 shared = pd.concat(datasets, axis=1, join="inner").sort_index()
+print(f"Shared states: {len(shared)}")
+
 shared.index.name = "K_over_R2"
 shared = shared.loc[
-    (shared.index >= min_fit_x) & (shared > 0).all(axis=1)]
+    (shared.index >= min_fit_x)
+    & (shared.index <= max_fit_x)
+    & (shared > 0).all(axis=1)]
+
+print(f"Shared positive states within fitting range: {len(shared)}")
 
 if len(shared) < 4:
     raise ValueError("Not enough shared degradation states.")
@@ -50,11 +58,11 @@ df_mean = pd.DataFrame({
     "n": len(heights)})
 
 df_mean.to_csv(
-    DATA_DIR / "pysr_rim_mean_fixedR_alpha.csv", index=False)
+    DATA_DIR / "pysr_rim_mean_fixedR_005.csv", index=False)
 
 shared.rename_axis(columns="initial_rim_height").stack().rename(
     "rim_height_over_R0").reset_index().to_csv(
-    DATA_DIR / "pysr_rim_individual_fixedR_alpha.csv", index=False)
+    DATA_DIR / "pysr_rim_individual_fixedR_005.csv", index=False)
 
 model = PySRRegressor(
     niterations=100,
@@ -68,7 +76,7 @@ model.fit(x.reshape(-1, 1), y, variable_names=["x"])
 
 eq = model.equations_
 eq.to_csv(
-    DATA_DIR / "pysr_rim_equations_fixedR_alpha.csv", index=False)
+    DATA_DIR / "pysr_rim_equations_fixedR_005.csv", index=False)
 
 selected = [
     eq.index[eq["complexity"] == c][0]
@@ -142,7 +150,7 @@ ax.grid(alpha=0.25)
 
 fig.tight_layout()
 fig.savefig(
-    PLOT_DIR / "pysr_rim_calibration_mean_fixedR_alpha.png",
+    PLOT_DIR / "pysr_rim_calibration_mean_fixedR_005.png",
     dpi=300, bbox_inches="tight")
 plt.close(fig)
 

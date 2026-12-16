@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR, PLOT_DIR = ROOT / 'data', ROOT / 'plots'
 PLOT_DIR.mkdir(exist_ok=True)
 real_csv = DATA_DIR / 'real_crater_morphometry_localpsr.csv'
-tag = 'real_rim_K_localpsrs'
-cal = pd.read_csv(DATA_DIR / 'rim_calibration.csv').iloc[0]
+tag = 'real_rim_K_localpsrs_c5_fixedR_005'
+cal = pd.read_csv(DATA_DIR / 'rim_calibration_complexity5_fixedR_005.csv').iloc[0]
 a, b, a_err, b_err, x_min, x_max = cal[['a', 'b', 'a_err', 'b_err', 'x_min', 'x_max']]
 alpha, c = cal[['alpha_individual', 'c_individual']]
 

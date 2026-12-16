@@ -9,12 +9,10 @@ from scipy.optimize import curve_fit
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR, PLOT_DIR = ROOT / 'data', ROOT / 'plots'
 PLOT_DIR.mkdir(exist_ok=True)
-TAG = 'complexity5_fixedR_004'
-
+TAG = 'complexity5_fixedR_005'
 
 def func(x, a, b):
     return a / (x + b)
-
 
 def residual_model(predicted, residuals):
     valid = (predicted > 0) & np.isfinite(residuals) & (np.abs(residuals) > 1e-12)
@@ -22,9 +20,8 @@ def residual_model(predicted, residuals):
         raise ValueError('Not enough nonzero residuals.')
     return np.polyfit(np.log(predicted[valid]), np.log(residuals[valid]**2), 1)
 
-
-mean = pd.read_csv(DATA_DIR / 'pysr_rim_mean_fixedR_004.csv')
-individual = pd.read_csv(DATA_DIR / 'pysr_rim_individual_fixedR_004.csv')
+mean = pd.read_csv(DATA_DIR / 'pysr_rim_mean_fixedR_005.csv')
+individual = pd.read_csv(DATA_DIR / 'pysr_rim_individual_fixedR_005.csv')
 x, y = mean[['K_over_R2', 'rim_height_mean']].to_numpy(float).T
 xi, yi = individual[['K_over_R2', 'rim_height_over_R0']].to_numpy(float).T
 for xx, yy in [(x, y), (xi, yi)]:
@@ -33,10 +30,10 @@ for xx, yy in [(x, y), (xi, yi)]:
 if not np.array_equal(np.unique(xi), np.unique(x)) or len(np.unique(x)) != len(x):
     raise ValueError('Mean and individual calibration states do not match.')
 check = individual.groupby('K_over_R2')['rim_height_over_R0'].agg(['mean', 'count']).reindex(x)
-if not (check['count'] == 4).all() or not np.allclose(check['mean'], y):
-    raise ValueError('Individual data do not reproduce the four-simulation mean.')
+if not (check['count'] == 8).all() or not np.allclose(check['mean'], y):
+    raise ValueError('Individual data do not reproduce the eight-simulation mean.')
 
-popt, pcov = curve_fit(func, x, y, p0=[0.0031443192, 0.03702582],
+popt, pcov = curve_fit(func, x, y, p0=[0.0016387803, 0.021050535],
                        bounds=(1e-12, np.inf), maxfev=30000)
 a, b = popt
 a_err, b_err = np.sqrt(np.diag(pcov))
@@ -56,7 +53,7 @@ x_fit = np.linspace(x.min(), x.max(), 1000)
 y_fit = func(x_fit, *popt)
 fig, ax = plt.subplots(figsize=(9, 6))
 ax.scatter(xi, yi, s=8, alpha=0.15, color='steelblue', label='Individual simulations')
-ax.scatter(x, y, s=13, color='navy', label='Mean of 4 simulations')
+ax.scatter(x, y, s=13, color='navy', label='Mean of 8 simulations')
 for k, color in [(1.96, 'lightblue'), (1, 'lightpink')]:
     s = np.exp(c_individual / 2) * y_fit**(alpha_individual / 2)
     ax.fill_between(x_fit, np.maximum(y_fit-k*s, 0), y_fit+k*s, color=color,
