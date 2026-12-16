@@ -8,18 +8,17 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR, PLOT_DIR = ROOT / 'data', ROOT / 'plots'
 PLOT_DIR.mkdir(exist_ok=True)
-real_csv = DATA_DIR / 'real_crater_morphometry_localpsr_test.csv'
-calibrations = pd.read_csv(DATA_DIR / 'floor_calibration_compare_c6_c8_individual_fixedR_004.csv')
+real_csv = DATA_DIR / 'real_crater_morphometry_localpsr.csv'
+calibrations = pd.read_csv(DATA_DIR / 'floor_calibration_compare_c6_c8_individual_fixedR_005.csv')
 real = pd.read_csv(real_csv)
 radius = real['fitted_radius_m'].to_numpy(float)
-valid = np.isfinite(radius) & (radius > 0)
+valid = np.isfinite(radius) & (radius > 0) & real['converged'].eq(True).to_numpy()
 with np.errstate(divide='ignore', invalid='ignore'):
-    depth = (-real['floor_elevation'].to_numpy(float)/radius if 'floor_elevation' in real
-             else -real['floor_elevation_over_R'].to_numpy(float))
+    depth = -real['floor_elevation_m'].to_numpy(float)/radius
     y_real = np.where(valid & (depth > 0), depth, np.nan)
     yerr = np.where(valid, real['floor_elevation_std'].to_numpy(float)/radius, np.nan)
 
-tag = 'real_floor_K_localpsrs_c8_fixedR_004'
+tag = 'real_floor_K_localpsrs_c8_fixedR_005'
 cal = calibrations.loc[calibrations['complexity'] == 8].iloc[0]
 A, a, b, x_min, x_max = cal[['A', 'a', 'b', 'x_min', 'x_max']]
 alpha, c = cal[['alpha_individual', 'c_individual']]

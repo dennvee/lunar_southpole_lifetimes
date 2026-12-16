@@ -9,23 +9,19 @@ from scipy.optimize import curve_fit
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR, PLOT_DIR = ROOT / 'data', ROOT / 'plots'
 PLOT_DIR.mkdir(exist_ok=True)
-TAG = 'fixedR_004'
-
+TAG = 'fixedR_005'
 
 def c6(x, A, a):
     return A * np.exp(-a*x)
 
-
 def c8(x, A, a, b):
     return c6(x, A, a) + b
-
 
 def residual_model(predicted, residuals):
     valid = (predicted > 0) & np.isfinite(residuals) & (np.abs(residuals) > 1e-12)
     if valid.sum() < 3:
         raise ValueError('Not enough nonzero residuals.')
     return np.polyfit(np.log(predicted[valid]), np.log(residuals[valid]**2), 1)
-
 
 mean = pd.read_csv(DATA_DIR / f'pysr_floorelev_mean_{TAG}.csv')
 individual = pd.read_csv(DATA_DIR / f'pysr_floorelev_individual_{TAG}.csv')
@@ -37,16 +33,16 @@ for xx, yy in [(x, y), (xi, yi)]:
 if not np.array_equal(np.unique(xi), np.unique(x)) or len(np.unique(x)) != len(x):
     raise ValueError('Mean and individual calibration states do not match.')
 check = individual.groupby('K_over_R2')['floor_depth_over_R0'].agg(['mean', 'count']).reindex(x)
-if not (check['count'] == 4).all() or not np.allclose(check['mean'], y):
-    raise ValueError('Individual data do not reproduce the four-simulation mean.')
+if not (check['count'] == 8).all() or not np.allclose(check['mean'], y):
+    raise ValueError('Individual data do not reproduce the eight-simulation mean.')
 
-models = {6: (c6, [0.32788604, 8.796599], '#e76f9b'),
-          8: (c8, [0.31907374, 10.440555, 0.018970076], '#a31960')}
+models = {6: (c6, [0.319493, 7.51136], '#e76f9b'),
+          8: (c8, [0.30167493, 13.305606, 0.05490657], '#a31960')}
 rows = []
 x_fit = np.linspace(x.min(), x.max(), 1000)
 xlabel, ylabel = r'$K/R_0^2$ ($R_0=500$ m)', r'$-h_{\mathrm{floor}}/R_0$'
 comparison, ax_compare = plt.subplots(figsize=(9, 6))
-ax_compare.scatter(x, y, s=13, color='navy', label='Mean of 4 simulations')
+ax_compare.scatter(x, y, s=13, color='navy', label='Mean of 8 simulations')
 
 for complexity, (func, p0, color) in models.items():
     lower = [1e-12, 1e-12] + ([0] if complexity == 8 else [])
@@ -69,7 +65,7 @@ for complexity, (func, p0, color) in models.items():
     ax_compare.plot(x_fit, fit, color=color, lw=2, label=f'C{complexity} (RMSE={np.sqrt(mse):.5f})')
     fig, ax = plt.subplots(figsize=(9, 6))
     ax.scatter(xi, yi, s=8, alpha=0.15, color='steelblue', label='Individual simulations')
-    ax.scatter(x, y, s=13, color='navy', label='Mean of 4 simulations')
+    ax.scatter(x, y, s=13, color='navy', label='Mean of 8 simulations')
     for k, shade in [(1.96, 'lightblue'), (1, 'lightpink')]:
         ax.fill_between(x_fit, np.maximum(fit-k*sigma, 0), fit+k*sigma,
                         color=shade, alpha=0.5, label=f'{k:g}σ individual residual band')

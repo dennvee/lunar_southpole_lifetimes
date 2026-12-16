@@ -12,7 +12,7 @@ DATA_DIR = ROOT / "data"
 PLOT_DIR = ROOT / "plots"
 PLOT_DIR.mkdir(exist_ok=True)
 
-heights = [35, 40, 50, 60]
+heights = [26, 30, 34, 38, 41, 45, 48, 52]
 R0 = 500.0
 min_fit_x = 0.0
 selected_complexities = [5, 6, 8, 9]
@@ -22,7 +22,7 @@ stored_x_is_fixed_R = False
 
 datasets = []
 for h in heights:
-    df = pd.read_csv(DATA_DIR / f"morphometry_vs_K_rim_{h}m_004.csv")
+    df = pd.read_csv(DATA_DIR / f"morphometry_vs_K_rim_{h}m_seed_24.csv")
     if "K" in df:
         x = df["K"].to_numpy(dtype=float) / R0**2
     elif stored_x_is_fixed_R:
@@ -44,18 +44,15 @@ if len(shared) < 4:
 
 x = shared.index.to_numpy(dtype=float)
 y = shared.mean(axis=1).to_numpy()
-rim = pd.read_csv(DATA_DIR / "pysr_rim_mean_fixedR_004.csv")
-if len(x) != len(rim) or not np.allclose(x, rim["K_over_R2"], rtol=0, atol=1e-12):
-    raise ValueError("Floor and rim calibration states differ; inspect the shared states.")
 df_mean = pd.DataFrame({
     "K_over_R2": x,
     "floor_depth_mean": y,
     "floor_depth_std": shared.std(axis=1, ddof=1).to_numpy(),
     "n": len(heights),
 })
-df_mean.to_csv(DATA_DIR / "pysr_floorelev_mean_fixedR_004.csv", index=False)
+df_mean.to_csv(DATA_DIR / "pysr_floorelev_mean_fixedR_005.csv", index=False)
 shared.rename_axis(columns="initial_rim_height").stack().rename("floor_depth_over_R0").reset_index().to_csv(
-    DATA_DIR / "pysr_floorelev_individual_fixedR_004.csv", index=False
+    DATA_DIR / "pysr_floorelev_individual_fixedR_005.csv", index=False
 )
 
 model = PySRRegressor(
@@ -63,7 +60,7 @@ model = PySRRegressor(
     random_state=42, deterministic=True, parallelism="serial")
 model.fit(x[:, None], y, variable_names=["x"])
 eq = model.equations_
-eq.to_csv(DATA_DIR / "pysr_floorelev_equations_fixedR_004.csv", index=False)
+eq.to_csv(DATA_DIR / "pysr_floorelev_equations_fixedR_005.csv", index=False)
 selected = [eq.loc[eq["complexity"] == c, "loss"].idxmin()
             for c in selected_complexities if (eq["complexity"] == c).any()]
 
@@ -95,12 +92,12 @@ for i, idx in enumerate(selected):
                fontsize=11, transform=ax_eq.transAxes, va="top", linespacing=1.8)
 
 ax.set(xlabel=r"$K/R_0^2$ ($R_0=500\ \mathrm{m}$)",
-       ylabel=r"$|h_{\mathrm{floor}}|/R_0$",
+       ylabel=r"$-h_{\mathrm{floor}}/R_0$",
        title="Floor Depth Calibration")
 ax.legend()
 ax.grid(alpha=0.25)
 fig.tight_layout()
-fig.savefig(PLOT_DIR / "pysr_floorelev_calibration_mean_fixedR_004.png",
+fig.savefig(PLOT_DIR / "pysr_floorelev_calibration_mean_fixedR_005.png",
             dpi=300, bbox_inches="tight")
 plt.close(fig)
 print(f"Input states per simulation: {[len(d) for d in datasets]}")
