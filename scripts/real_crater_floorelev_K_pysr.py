@@ -12,13 +12,13 @@ real_csv = DATA_DIR / 'real_crater_morphometry_localpsr.csv'
 calibrations = pd.read_csv(DATA_DIR / 'floor_calibration_compare_c6_c8_individual_fixedR_005.csv')
 real = pd.read_csv(real_csv)
 radius = real['fitted_radius_m'].to_numpy(float)
-valid = np.isfinite(radius) & (radius > 0) & real['converged'].eq(True).to_numpy()
+valid = np.isfinite(radius) & (radius > 0)
 with np.errstate(divide='ignore', invalid='ignore'):
     depth = -real['floor_elevation_m'].to_numpy(float)/radius
     y_real = np.where(valid & (depth > 0), depth, np.nan)
     yerr = np.where(valid, real['floor_elevation_std'].to_numpy(float)/radius, np.nan)
 
-tag = 'real_floor_K_localpsrs_c8_fixedR_005'
+tag = 'real_floor_K_localpsrs_c8_fixedR_005_allfits'
 cal = calibrations.loc[calibrations['complexity'] == 8].iloc[0]
 A, a, b, x_min, x_max = cal[['A', 'a', 'b', 'x_min', 'x_max']]
 alpha, c = cal[['alpha_individual', 'c_individual']]
@@ -71,7 +71,11 @@ exclude = [
 ]
 
 mask = inside & ~real['PSR_NAME'].isin(exclude).to_numpy()
-
+eligible = np.flatnonzero(mask & np.isfinite(yerr) & (yerr >= 0))
+if eligible.size:
+    worst = eligible[np.argmax(yerr[eligible])]
+    mask[worst] = False
+    print(f'Excluded from plot: {real.iloc[worst]["PSR_NAME"]}')
 ax.errorbar(
     x_best[mask], y_real[mask],
     yerr=np.where(yerr[mask] >= 0, yerr[mask], np.nan),
