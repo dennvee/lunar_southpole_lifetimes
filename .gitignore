@@ -6,3 +6,5 @@
 !scripts/**.py
 !southpole_inputcsv
 !southpole_inputcsv/**.csv
+!catalogues/
+!catalogues/.gitignore
