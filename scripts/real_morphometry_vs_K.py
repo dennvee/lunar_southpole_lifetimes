@@ -180,27 +180,17 @@ for count, crater_name in enumerate(crater_names, start=1):
         crater = sim.Crater.maker(
             name=crater_name,
             diameter=diameter,
-            location=(lon, lat),
-            peak_height=0)
+            location=(lon, lat))
+        
+        measurement = sim.surface.measure_morphometry(
+         crater,fast=False,
+         warp_to_rim=False,
+         use_tags=False,update_crater=False)
 
-        measurement = crater.measure_morphometry(
-            surface=sim.surface,
-            fast=False,
-            fit_vars=fit_vars,
-            n_radial_bins=100,
-            fit_range=(0.0, 1.5),
-            plane_annulus=(2.4, 3.0),
-            warp_to_rim=True,
-            use_tags=False,
-            update_crater=False)
-
-        fast = crater.measure_morphometry(
-            surface=sim.surface,
-            fast=True,
-            plane_annulus=(2.4, 3.0),
-            warp_to_rim=True,
-            use_tags=False,
-            update_crater=False)
+        fast = sim.surface.measure_morphometry(
+            crater,
+            fast=True,warp_to_rim=False,
+            use_tags=False,update_crater=False)
 
         fit = measurement.parameters
         uncertainty = measurement.uncertainties
