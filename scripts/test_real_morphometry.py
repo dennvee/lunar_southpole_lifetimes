@@ -27,12 +27,12 @@ sim = cm.Simulation(
     dem_file_list=[
         str(ROOT / "Barker_LOLA_tifs" / "LDEM_60S_240MPP_ADJ.TIF")])
 
-probe = cm.Crater(
+crater = cm.Crater(
     diameter=diameter,
     location=location)
 
 fit_crater = sim.surface.measure_morphometry(
-    probe,
+    crater,
     use_tags=False)
 
 print(fit_crater)
