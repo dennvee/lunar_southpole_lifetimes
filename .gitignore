@@ -8,3 +8,6 @@
 !southpole_inputcsv/**.csv
 !catalogues
 !catalogues/**.csv
+!plots/
+plots/*
+!plots/.gitignore
